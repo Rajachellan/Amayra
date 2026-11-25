@@ -384,6 +384,17 @@ export default function CheckoutPage() {
       if (missingSlug) throw new Error("Some items are missing a product reference. Empty your cart and re-add from the catalogue.");
 
       const ship = validated.data;
+      const browserGaClientId = (() => {
+        if (typeof document === "undefined") return undefined;
+        const match = document.cookie.match(/(?:^|;\s*)_ga=([^;]+)/);
+        if (!match) return undefined;
+        const parts = match[1].split(".");
+        if (parts.length >= 4 && parts[0].startsWith("GA")) {
+          return `${parts[2]}.${parts[3]}`;
+        }
+        return match[1];
+      })();
+
       const checkoutRes = await api<CheckoutBody>("/orders/checkout", {
         method: "POST",
         body: JSON.stringify({
@@ -399,6 +410,7 @@ export default function CheckoutPage() {
           },
           couponCode: couponCode || undefined,
           storeCreditCodes: appliedCredits.length > 0 ? appliedCredits.map((c) => c.code) : undefined,
+          gaClientId: browserGaClientId,
         }),
       });
 
@@ -455,6 +467,7 @@ export default function CheckoutPage() {
                     razorpay_order_id: response.razorpay_order_id,
                     razorpay_payment_id: response.razorpay_payment_id,
                     razorpay_signature: response.razorpay_signature,
+                    gaClientId: browserGaClientId,
                   }),
                 });
                 if (saveAddressToProfile) {
