@@ -14,7 +14,7 @@ import { ArrowLeft, Loader2, CreditCard, Trash2, CheckCircle2, AlertCircle, Spar
 import toast from "react-hot-toast";
 import { addressFormSchema } from "@/lib/validation/customerProfile";
 import { formatPrice } from "@/lib/formatPrice";
-
+import { pushEcommerceEvent } from "@/lib/gtm";
 type RazorpaySuccess = {
   razorpay_payment_id: string;
   razorpay_order_id: string;
@@ -348,7 +348,18 @@ export default function CheckoutPage() {
       toast.error("Your cart is empty or invalid for checkout.");
       return;
     }
-
+    pushEcommerceEvent("begin_checkout", {
+  currency: "INR",
+  value: displayTotal,
+  items: validCart
+    .filter((item) => item.price > 0)
+    .map((item) => ({
+      item_id: String(item.id),
+      item_name: item.name,
+      price: Number(item.price),
+      quantity: Number(item.quantity),
+    })),
+});
     const validated = addressFormSchema.safeParse({
       label: addressLabel.trim() || "Home",
       fullName,

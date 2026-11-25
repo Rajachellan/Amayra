@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback,useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -10,6 +10,7 @@ import { shopApi } from "@/lib/api/shop";
 import { mapDetailToProduct, mapListItemToProduct } from "@/lib/mapProduct";
 import { resolveMediaUrl } from "@/lib/apiBase";
 import { formatPrice } from "@/lib/formatPrice";
+import { pushEcommerceEvent } from "@/lib/gtm";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { useProductDetail } from "@/hooks/useProductDetail";
@@ -195,12 +196,35 @@ function ProductDetail() {
   const router = useRouter();
   const slug = params.id as string;
   const { product, images, relatedProducts, pairWithProducts, isLoading } = useProductDetail(slug);
+  const lastViewedProductId = useRef<string | null>(null);
   const { data: publicCoupons = [] } = useCoupons();
   const { addToCartWithQuantity, buyNow } = useCart();
   const { toggleWishlist, isInWishlist } = useWishlist();
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
+  useEffect(() => {
+  if (isLoading || !product) return;
+
+  const productId = String(product.sku || product.id);
+
+  if (lastViewedProductId.current === productId) return;
+
+  lastViewedProductId.current = productId;
+
+  pushEcommerceEvent("view_item", {
+    currency: "INR",
+    value: Number(product.price),
+    items: [
+      {
+        item_id: productId,
+        item_name: product.name,
+        price: Number(product.price),
+        quantity: 1,
+      },
+    ],
+  });
+}, [isLoading, product]);
   const [copiedCode, setCopiedCode] = useState(false);
 
   const activeCoupon = publicCoupons[0];
@@ -258,6 +282,19 @@ function ProductDetail() {
       return;
     }
     addToCartWithQuantity(product, quantity);
+
+pushEcommerceEvent("add_to_cart", {
+  currency: "INR",
+  value: Number(product.price) * quantity,
+  items: [
+    {
+      item_id: String(product.sku || product.id),
+      item_name: product.name,
+      price: Number(product.price),
+      quantity: quantity,
+    },
+  ],
+});
   }, [addToCartWithQuantity, product, quantity, selectedSize]);
 
   const handleBuyNow = useCallback(() => {
