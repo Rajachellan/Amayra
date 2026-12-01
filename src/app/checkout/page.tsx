@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -128,7 +128,8 @@ export function clearCheckoutShippingDraft(customerId: string) {
 export default function CheckoutPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { cart, subtotal, clearCart, openCart, couponCode, discountAmount, pricingResult } = useCart();
+  const { cart, subtotal, clearCart, openCart, couponCode, discountAmount, pricingResult, loadingPricing } = useCart();
+  const hasTrackedBeginCheckoutRef = useRef(false);
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -330,6 +331,46 @@ export default function CheckoutPage() {
     return list;
   }, [cart, freeGiftEnabled, freeGiftUnlocked, freeGiftName]);
 
+  /** Fire GA4 begin_checkout once per checkout entry when valid paid items are loaded. */
+  useEffect(() => {
+    if (hasTrackedBeginCheckoutRef.current) return;
+    if (authLoading || !user || !profileLoaded || loadingPricing) return;
+
+    const paidItems = validCart.filter(
+      (item) =>
+        Number(item.price) > 0 &&
+        item.id !== "free-gift-id" &&
+        !(item as { isPromotionalGift?: boolean }).isPromotionalGift
+    );
+    if (paidItems.length === 0) return;
+
+    const complimentaryGiftValue = validCart
+      .filter(
+        (item) =>
+          item.id === "free-gift-id" ||
+          Boolean((item as { isPromotionalGift?: boolean }).isPromotionalGift)
+      )
+      .reduce(
+        (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1),
+        0
+      );
+
+    const checkoutValue = Math.max(0, Math.round(displayTotal - complimentaryGiftValue));
+
+    hasTrackedBeginCheckoutRef.current = true;
+
+    pushEcommerceEvent("begin_checkout", {
+      currency: "INR",
+      value: checkoutValue,
+      items: paidItems.map((item) => ({
+        item_id: String(item.id),
+        item_name: item.name,
+        price: Number(item.price),
+        quantity: Number(item.quantity),
+      })),
+    });
+  }, [authLoading, user, profileLoaded, loadingPricing, validCart, displayTotal]);
+
   function applySavedAddress(a: CustomerAddress) {
     if (a.id) setSelectedAddressId(a.id);
     if (a.label) setAddressLabel(a.label);
@@ -348,18 +389,6 @@ export default function CheckoutPage() {
       toast.error("Your cart is empty or invalid for checkout.");
       return;
     }
-    pushEcommerceEvent("begin_checkout", {
-  currency: "INR",
-  value: displayTotal,
-  items: validCart
-    .filter((item) => item.price > 0)
-    .map((item) => ({
-      item_id: String(item.id),
-      item_name: item.name,
-      price: Number(item.price),
-      quantity: Number(item.quantity),
-    })),
-});
     const validated = addressFormSchema.safeParse({
       label: addressLabel.trim() || "Home",
       fullName,
