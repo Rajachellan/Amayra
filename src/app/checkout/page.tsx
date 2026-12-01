@@ -77,6 +77,7 @@ function loadRazorpay(): Promise<boolean> {
 }
 
 const CHECKOUT_SHIPPING_PREFIX = "Mairii_checkout_shipping_v1_";
+const BEGIN_CHECKOUT_SESSION_KEY = "mairii_ga4_begin_checkout_sig";
 
 /** Razorpay Standard Checkout accent (nearest solid hex to storefront `gold-gradient` CTA). */
 const RAZORPAY_CHECKOUT_THEME = {
@@ -331,7 +332,7 @@ export default function CheckoutPage() {
     return list;
   }, [cart, freeGiftEnabled, freeGiftUnlocked, freeGiftName]);
 
-  /** Fire GA4 begin_checkout once per checkout entry when valid paid items are loaded. */
+  /** Fire GA4 begin_checkout strictly once per checkout entry/session when valid paid items are loaded. */
   useEffect(() => {
     if (hasTrackedBeginCheckoutRef.current) return;
     if (authLoading || !user || !profileLoaded || loadingPricing) return;
@@ -356,8 +357,36 @@ export default function CheckoutPage() {
       );
 
     const checkoutValue = Math.max(0, Math.round(displayTotal - complimentaryGiftValue));
+    const cartSig = `${user.id}:${paidItems
+      .map((item) => `${item.id}:${item.quantity}:${item.price}`)
+      .sort()
+      .join("|")}:${checkoutValue}`;
+
+    // Guard against duplicate fires across remounts, StrictMode, refreshes, or already-pushed dataLayer events
+    try {
+      if (sessionStorage.getItem(BEGIN_CHECKOUT_SESSION_KEY) === cartSig) {
+        hasTrackedBeginCheckoutRef.current = true;
+        return;
+      }
+    } catch {
+      /* ignore private mode */
+    }
+
+    if (
+      typeof window !== "undefined" &&
+      Array.isArray(window.dataLayer) &&
+      window.dataLayer.some((entry) => entry && entry.event === "begin_checkout")
+    ) {
+      hasTrackedBeginCheckoutRef.current = true;
+      return;
+    }
 
     hasTrackedBeginCheckoutRef.current = true;
+    try {
+      sessionStorage.setItem(BEGIN_CHECKOUT_SESSION_KEY, cartSig);
+    } catch {
+      /* ignore private mode */
+    }
 
     pushEcommerceEvent("begin_checkout", {
       currency: "INR",
@@ -461,6 +490,11 @@ export default function CheckoutPage() {
         }
         clearCart();
         clearCheckoutShippingDraft(user.id);
+        try {
+          sessionStorage.removeItem(BEGIN_CHECKOUT_SESSION_KEY);
+        } catch {
+          /* ignore */
+        }
         toast.success("Order confirmed successfully with Store Credit!");
         router.push(`/checkout/success?order=${encodeURIComponent(checkoutRes.orderNumber)}`);
         return;
@@ -515,6 +549,11 @@ export default function CheckoutPage() {
                 }
                 clearCart();
                 clearCheckoutShippingDraft(user.id);
+                try {
+                  sessionStorage.removeItem(BEGIN_CHECKOUT_SESSION_KEY);
+                } catch {
+                  /* ignore */
+                }
                 toast.success("Payment successful");
                 router.push(`/checkout/success?order=${encodeURIComponent(checkoutRes.orderNumber)}`);
               } catch (err) {
