@@ -282,19 +282,6 @@ function ProductDetail() {
       return;
     }
     addToCartWithQuantity(product, quantity);
-
-pushEcommerceEvent("add_to_cart", {
-  currency: "INR",
-  value: Number(product.price) * quantity,
-  items: [
-    {
-      item_id: String(product.sku || product.id),
-      item_name: product.name,
-      price: Number(product.price),
-      quantity: quantity,
-    },
-  ],
-});
   }, [addToCartWithQuantity, product, quantity, selectedSize]);
 
   const handleBuyNow = useCallback(() => {

@@ -11,11 +11,10 @@ import { useCart } from "@/context/CartContext";
 import { formatPrice } from "@/lib/formatPrice";
 import { Heart, ShoppingBag, Trash2, ArrowRight } from "lucide-react";
 import { BotanicalDecoration } from "@/components/ui/BotanicalDecoration";
-import toast from "react-hot-toast";
 
 export default function WishlistPage() {
   const { wishlist, toggleWishlist } = useWishlist();
-  const { addToCart, openCart } = useCart();
+  const { addToCart } = useCart();
   const [mounted, setMounted] = React.useState(false);
 
   React.useEffect(() => {
@@ -24,8 +23,6 @@ export default function WishlistPage() {
 
   const handleMoveToCart = (product: typeof wishlist[0]) => {
     addToCart(product);
-    toast.success("Added to shopping bag!");
-    openCart();
   };
 
   return (
@@ -139,7 +136,7 @@ export default function WishlistPage() {
                           className="mt-auto w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#1a3d2f] to-[#2e5a44] text-white text-[10px] sm:text-xs uppercase tracking-[0.15em] font-bold flex items-center justify-center gap-2 transition-all duration-300 hover:shadow-[0_8px_25px_rgba(26,61,47,0.4)] hover:-translate-y-0.5 cursor-pointer"
                         >
                           <ShoppingBag className="w-3.5 h-3.5" />
-                          <span className="text-white font-bold">Move to Bag</span>
+                          <span className="text-white font-bold">Add to Cart</span>
                         </button>
                       </div>
                     </motion.div>

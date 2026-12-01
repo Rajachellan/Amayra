@@ -1,9 +1,10 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Product, CartItem } from "../types";
 import { toast } from "react-hot-toast";
 import { shopApi, type CartPricingResponse } from "@/lib/api/shop";
+import { pushEcommerceEvent } from "@/lib/gtm";
 
 interface CartContextType {
   cart: CartItem[];
@@ -37,6 +38,8 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [cart, setCart] = useState<CartItem[]>([]);
+  const cartRef = useRef<CartItem[]>(cart);
+  cartRef.current = cart;
   const subtotal = Math.round(cart.reduce((acc, item) => acc + (Math.round(item.price) * item.quantity), 0));
   const [isCartOpen, setCartOpen] = useState(false);
   const [couponCode, setCouponCode] = useState<string | null>(null);
@@ -160,51 +163,80 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const addToCartWithQuantity = useCallback(
     (product: Product, quantity: number, options?: { openDrawer?: boolean }) => {
       const requestedQty = Math.max(1, Math.floor(quantity));
+      if (
+        product.isPromotionalGift ||
+        product.sku === "GIFT799" ||
+        product.slug === "free-gift-worth-799"
+      ) {
+        toast.error("This is a complimentary gift and cannot be purchased directly.");
+        return;
+      }
+
       const maxStock = typeof product.stock === "number" ? product.stock : 0;
       if (maxStock <= 0) {
         toast.error("This item is sold out.");
         return;
       }
-      let isCapped = false;
-      let finalMessage = `Added ${product.name} to cart`;
+
+      const currentCart = cartRef.current;
+      const existingItem = currentCart.find((item) => item.id === product.id);
+      const existingQty = existingItem ? existingItem.quantity : 0;
+      const desiredTotal = existingQty + requestedQty;
+      const isCapped = desiredTotal > maxStock;
+      const targetTotal = isCapped ? Math.max(1, maxStock) : desiredTotal;
+      const addedQty = Math.max(0, targetTotal - existingQty);
+
+      if (addedQty <= 0) {
+        toast.error(`Only ${maxStock} items available in stock.`);
+        if (options?.openDrawer !== false) openCart();
+        return;
+      }
+
+      const unitPrice = Math.round(Number(product.price) || 0);
+      const sanitizedProduct = {
+        ...product,
+        price: unitPrice,
+        oldPrice: product.oldPrice != null ? Math.round(product.oldPrice) : undefined,
+      };
 
       setCart((prev) => {
-        const existingItem = prev.find((item) => item.id === product.id);
-        const existingQty = existingItem ? existingItem.quantity : 0;
-        const desiredTotal = existingItem ? existingQty + requestedQty : requestedQty;
-        
-        if (desiredTotal > maxStock) {
-          isCapped = true;
-          const allowedQty = Math.max(1, maxStock);
-          finalMessage = `Only ${maxStock} in stock. Set bag quantity to ${allowedQty}.`;
-          if (existingItem) {
-            return prev.map((item) =>
-              item.id === product.id ? { ...item, ...product, quantity: allowedQty, stock: maxStock } : item
-            );
-          }
-          return [...prev, { ...product, quantity: allowedQty, stock: maxStock }];
-        }
+        const prevExisting = prev.find((item) => item.id === product.id);
+        const prevQty = prevExisting ? prevExisting.quantity : 0;
+        const nextTotal = Math.min(maxStock, prevQty + addedQty);
 
-        const sanitizedProduct = {
-          ...product,
-          price: Math.round(product.price),
-          oldPrice: product.oldPrice != null ? Math.round(product.oldPrice) : undefined,
-        };
-
-        if (existingItem) {
-          finalMessage = `Updated ${product.name} in cart (${desiredTotal} in bag)`;
+        if (prevExisting) {
           return prev.map((item) =>
-            item.id === product.id ? { ...item, ...sanitizedProduct, quantity: desiredTotal, stock: maxStock } : item
+            item.id === product.id
+              ? { ...item, ...sanitizedProduct, quantity: nextTotal, stock: maxStock }
+              : item
           );
         }
 
-        return [...prev, { ...sanitizedProduct, quantity: requestedQty, stock: maxStock }];
+        return [...prev, { ...sanitizedProduct, quantity: nextTotal, stock: maxStock }];
       });
 
+      // Fire GA4 add_to_cart event once after product is successfully added to cart
+      if (unitPrice > 0) {
+        pushEcommerceEvent("add_to_cart", {
+          currency: "INR",
+          value: unitPrice * addedQty,
+          items: [
+            {
+              item_id: String(product.sku || product.id),
+              item_name: product.name,
+              price: unitPrice,
+              quantity: addedQty,
+            },
+          ],
+        });
+      }
+
       if (isCapped) {
-        toast.error(`Only ${maxStock} items available in stock.`);
+        toast.error(`Only ${maxStock} in stock. Set cart quantity to ${targetTotal}.`);
+      } else if (existingItem) {
+        toast.success(`Updated ${product.name} in cart (${targetTotal} in cart)`);
       } else {
-        toast.success(finalMessage);
+        toast.success(`Added ${product.name} to cart`);
       }
       if (options?.openDrawer !== false) openCart();
     },

@@ -168,7 +168,7 @@ export const ProductCard = React.memo(({ product, priority = false }: ProductCar
             </span>
           </div>
 
-          {/* Action Button: Sold Out or Add to Bag */}
+          {/* Action Button: Sold Out or Add to Cart */}
           {isSoldOut ? (
             <button
               type="button"
@@ -189,7 +189,7 @@ export const ProductCard = React.memo(({ product, priority = false }: ProductCar
             >
               <span className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-1000 -translate-x-full group-hover/btn:translate-x-full" />
               <ShoppingBag className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 transition-transform duration-300 group-hover/btn:scale-110" />
-              <span className="relative z-10 font-bold whitespace-nowrap">Add to Bag</span>
+              <span className="relative z-10 font-bold whitespace-nowrap">Add to Cart</span>
             </button>
           )}
         </div>
