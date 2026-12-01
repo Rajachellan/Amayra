@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
 
   redirects: async () => [
     { source: "/cart", destination: "/?openCart=1", permanent: false },
+    { source: "/begin_checkout", destination: "/checkout", permanent: true },
+    { source: "/begin-checkout", destination: "/checkout", permanent: true },
   ],
 
   headers: async () => [
