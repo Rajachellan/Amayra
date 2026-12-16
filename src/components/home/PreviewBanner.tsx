@@ -74,6 +74,8 @@ function lookbooksToSliders(lookbooks: LookbookDoc[]): Slider[] {
           .map((h, i) => {
             const p = productOf(h.product);
             if (!p?._id) return null;
+            if (typeof p.stock === "number" && p.stock <= 0) return null;
+            if (p.status && p.status !== "published") return null;
             const price = p.salePrice ?? p.price;
             return {
               id: h._id || `${lb._id}-${img._id || i}-hs-${i}`,

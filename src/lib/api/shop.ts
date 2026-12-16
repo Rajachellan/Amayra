@@ -203,6 +203,8 @@ export type LookbookHotspotProduct = {
   slug?: string;
   price?: number;
   salePrice?: number;
+  stock?: number;
+  status?: string;
   images?: string[];
   sku?: string;
 };

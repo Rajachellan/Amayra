@@ -159,7 +159,7 @@ export default function ReturnsExchangesPage() {
     const cleanId = identifier.trim();
 
     if (!cleanOrder) {
-      setLookupError("Please enter your Order Number (e.g. AMY-20260917-001).");
+      setLookupError("Please enter your Order Number (e.g. MAI-20260917-001).");
       return;
     }
     if (!cleanId) {
@@ -377,7 +377,7 @@ export default function ReturnsExchangesPage() {
                   <div className="relative">
                     <input
                       type="text"
-                      placeholder="e.g. AMY-20260917-001"
+                      placeholder="e.g. MAI-20260917-001"
                       value={orderNumber}
                       onChange={(e) => setOrderNumber(e.target.value)}
                       disabled={searching}
